@@ -1,0 +1,17 @@
+# Pycharm settings
+.idea/
+
+# Local Virtual Environments
+.venv/
+venv/
+
+# Python bytecode and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local Environment Variables and Secrets
+.env
+.env.*
+!.env.example
+
