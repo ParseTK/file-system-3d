@@ -1,10 +1,8 @@
 import argparse
 import secrets
 import webbrowser
-
 from threading import Lock
 from typing import Any
-
 from .commands import CommandSession, format_path
 from .model import create_ubuntu
 from .server import make_server
