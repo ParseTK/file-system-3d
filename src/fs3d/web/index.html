@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FS3D Terminal</title>
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <h1>FS3D Terminal</h1>
+  <p>Working directory <code id="cwd">/</code></p>
+  <p>Viewing <code id="view">/</code></p>
+  <form id="terminal">
+    <label for="line">Command</label>
+    <input id="line" autocomplete="off">
+    <button id="run" type="submit">Run</button>
+  </form>
+  <pre id="output" role="status"></pre>
+  <h2>Directory contents</h2>
+  <ul id="entries"></ul>
+</body>
+</html>
