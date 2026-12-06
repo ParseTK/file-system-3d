@@ -1,0 +1,47 @@
+import argparse
+import secrets
+import webbrowser
+from threading import Lock
+from typing import Any
+from .commands import CommandSession, format_path
+from .model import create_ubuntu
+from .server import make_server
+
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the FS3D classroom app.")
+    parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--no-browser", action="store_true")
+    options = parser.parse_args()
+    token = secrets.token_urlsafe(24)
+    session = CommandSession(create_ubuntu())
+    lock = Lock()
+
+
+    def run_command(line: str) -> dict[str, Any]:
+        with lock:
+            result = session.execute(line)
+        return {
+            "cwd": format_path(result.cwd),
+            "view": format_path(result.view),
+            "output": result.output,
+            "error": result.error,
+            "entries": [
+                {"name": name, "kind": entry.kind, "purpose": entry.purpose}
+                for name, entry in result.entries
+            ],
+        }
+
+    with make_server(options.port, token, run_command) as server:
+        url = f"http://127.0.0.1:{server.server_port}/#{token}"
+        print(url, flush=True)
+        if not options.no_browser:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+if __name__ == "__main__":
+    main()
