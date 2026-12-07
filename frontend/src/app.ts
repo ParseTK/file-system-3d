@@ -1,4 +1,4 @@
-import { sendCommand } from "./api/api.ts"
+import { sendCommand } from "./api/api"
 
 const form = document.querySelector("#terminal");
 const input = document.querySelector("#line");

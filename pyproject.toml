@@ -12,11 +12,9 @@ fs3d = "fs3d.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
 fs3d = ["web/*.html", "web/js/*.js"]
-
-
-
-
 
 
 

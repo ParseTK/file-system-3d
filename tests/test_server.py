@@ -4,19 +4,19 @@ from threading import Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from src.fs3d.server import make_server
-
+from fs3d.server import make_server
 
 class TestServer(unittest.TestCase):
     def setUp(self):
         self.calls = []
 
         def run_command(line):
+            self.calls.append(line)
             return {"output": "/"}
 
         self.server = make_server(0, "test-token", run_command)
         self.url = f"http://127.0.0.1:{self.server.server_port}/command"
-        self.worker = Thread(target=self.server.server_forever)
+        self.worker = Thread(target=self.server.serve_forever)
         self.worker.start()
         self.addCleanup(self.stop_server)
 
