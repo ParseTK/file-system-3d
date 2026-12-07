@@ -101,3 +101,49 @@ class FileSystem:
             raise ValueError("Expected a file.")
         return path
 
+    def _subtree(self, path: Path) -> list[Path]:
+        return [key for key in self.entries if key[:len(path)] == path]
+
+    def move(self, cwd: Path, source: Path, text: str) -> Path:
+        if not source or source not in self.entries:
+            raise ValueError("Expected an existing source below the root.")
+
+        leaf = text.rsplit("/", 1)[-1]
+        if text.endswith("/") or leaf in {".", ".."}:
+            target = self.resolve(cwd, text)
+            if self.entries[target].kind != "folder":
+                raise ValueError("Expected destination folder.")
+            else:
+                target = self._child_path(cwd, text)
+
+            existing = self.entries.get(target)
+            if existing is not None and existing.kind == "folder":
+                target = (*target, source[-1])
+
+            if target[:len(source)] == source:
+                raise ValueError("Cannot move entry into itself.")
+            if target in self.entries:
+                raise ValueError("Destination already exists.")
+
+            originals = self._subtree(source)
+            replacements = {
+                (*target, *key[len(source):]): self.entries[key]
+                for key in originals
+            }
+            for key in originals:
+                del self.entries[key]
+
+            self.entries.update(replacements)
+            return target
+
+    def remove(self, path: Path, *, recursive: bool = False) -> None:
+        entry = self.entries.get(path)
+        if not path or entry is None:
+            raise ValueError("Expected an existing entry below the root.")
+        if entry.kind == "folder" and not recursive:
+            raise ValueError("Use rm -r to remove a folder and its contents.")
+
+        paths = self._subtree(path) if entry.kind == "folder" else [path]
+        for key in paths:
+            del self.entries[key]
+
