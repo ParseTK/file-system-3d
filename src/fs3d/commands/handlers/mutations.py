@@ -1,0 +1,58 @@
+from ...file_system import Path
+from ..contract import Command, CommandContext, CommandResult, format_path
+
+
+def _require_paths(args: list[str], count: int, usage: str) -> None:
+    if len(args) != count or any(arg.startswith("-") for arg in args):
+        raise ValueError(f"Usage: {usage}")
+
+
+def _protect_working_directory(path: Path, cwd: Path) -> None:
+    if not path or cwd[:len(path)] == path:
+        raise ValueError("Cannot change the root, working folder, or its ancestors.")
+
+
+class MkdirCommand(Command):
+    usage = "mkdir <path>"
+
+    def execute(self, context: CommandContext, args: list[str]) -> CommandResult:
+        _require_paths(args, 1, self.usage)
+        path = context.file_system.mkdir(context.cwd, args[0])
+        return context.result(format_path(path), view=path[:-1])
+
+
+class TouchCommand(Command):
+    usage = "touch <path>"
+
+    def execute(self, context: CommandContext, args: list[str]) -> CommandResult:
+        _require_paths(args, 1, self.usage)
+        path = context.file_system.touch(context.cwd, args[0])
+        return context.result(format_path(path), view=path[:-1])
+
+
+class MvCommand(Command):
+    usage = "mv <source> <destination>"
+
+    def execute(self, context: CommandContext, args: list[str]) -> CommandResult:
+        _require_paths(args, 2, self.usage)
+        source = context.file_system.resolve(context.cwd, args[0])
+        _protect_working_directory(source, context.cwd)
+
+        target = context.file_system.move(context.cwd, source, args[1])
+        output = f"Moved {format_path(source)} to {format_path(target)}"
+        return context.result(output, view=target[:-1])
+
+
+class RmCommand(Command):
+    usage = "rm [-r] <path>"
+
+    def execute(self, context: CommandContext, args: list[str]) -> CommandResult:
+        recursive = args[:1] == ["-r"]
+        paths = args[1:] if recursive else args
+        _require_paths(paths, 1, self.usage)
+
+        path = context.file_system.resolve(context.cwd, paths[0])
+        _protect_working_directory(path, context.cwd)
+        context.file_system.remove(path, recursive=recursive)
+
+        return context.result(f"Removed {format_path(path)}", view=path[:-1])
