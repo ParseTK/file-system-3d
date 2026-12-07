@@ -1,7 +1,7 @@
 import {
     isCommandResponse,
     type CommandResponse,
-} from "../types/command-response";
+} from "../types/command-response.js";
 
 const COMMAND_URL = "/command";
 // change to enum at some point
