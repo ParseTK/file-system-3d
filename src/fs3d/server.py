@@ -11,8 +11,8 @@ WEB: Traversable = files("fs3d").joinpath("web")
 ASSETS: dict[str, tuple[str, str]] = {
     "/": ("index.html", "text/html"),
     "/js/app.js": ("js/app.js", "text/javascript"),
-    "/js/api.js": ("js/api/api.js", "text/javascript"),
-    "/js/types/command-response.js": ("js/types/command-reponse.js", "text/javascript"),
+    "/js/api/api.js": ("js/api/api.js", "text/javascript"),
+    "/js/types/command-response.js": ("js/types/command-response.js", "text/javascript"),
 }
 
 class Handler(BaseHTTPRequestHandler):
