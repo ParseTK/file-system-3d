@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from multiprocessing.managers import Value
 from typing import Literal
 
 Path = tuple[str, ...]
@@ -62,4 +63,41 @@ class FileSystem:
 
         return current
 
+
+    def read_text(self, path: Path) -> str:
+        entry = self.entries.get(path)
+        if entry is None or entry.kind != "file":
+            raise ValueError("Expected an existing file.")
+        return entry.content
+
+    def _child_path(self, cwd: Path, text: str) -> Path:
+        parent_text, separator, name = text.rpartition("/")
+        if name in {"", ".", ".."}:
+            raise ValueError("Expected an entry name.")
+
+        if separator:
+            parent_text = parent_text or "/"
+        else:
+            parent_text = "."
+
+        parent = self.resolve(cwd, parent_text)
+        if self.entries[parent].kind !=  "folder":
+            raise ValueError("Expected a parent folder.")
+        return (*parent, name)
+
+    def mkdir(self, cwd: Path, text: str) -> Path:
+        path = self._child_path(cwd, text.rstrip("/"))
+        if path in self.entries:
+            raise ValueError("An entry already exists at that path.")
+        self.entries[path] = Entry("folder")
+        return path
+
+    def touch(self, cwd: Path, text: str) -> Path:
+        path = self._child_path(cwd, text)
+        existing = self.entries.get(path)
+        if existing is None:
+            self.entries[path] = Entry("file")
+        elif existing.kind != "file":
+            raise ValueError("Expected a file.")
+        return path
 

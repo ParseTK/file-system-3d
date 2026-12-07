@@ -18,6 +18,21 @@ class CommandResult:
 
 def format_path(path: Path) -> str:
     return "/" + "/".join(path)
+def parse_read_args(command: str, args: list[str]) -> tuple[str, int]:
+    count = 10
+    usage = f"Usage: {command} <file>"
+
+    if command in {"head", "tail"}:
+        usage = f"Usage: {command} [-n N] <file>"
+        if len(args) == 3 and args[0] == "-n":
+            if not (args[1].isascii() and args[1].isdecimal()):
+                raise ValueError("Line count must be a nonnegative integer.")
+            count = int(args[1])
+            args = args[2:]
+
+    if len(args) != 1 or args[0].startswith("-"):
+        raise ValueError(usage)
+    return args[0], count
 
 class CommandSession:
     def __init__(self, file_system: FileSystem) -> None:
@@ -50,6 +65,19 @@ class CommandSession:
                         output = format_path(cwd)
                     else:
                         output = HELP_TEXT
+                elif command in {"cat", "head", "tail"}:
+                    argument, count = parse_read_args(command, args)
+                    path = self.file_system.resolve(cwd, argument)
+                    output = self.file_system.read_text(path)
+
+                    if command != "cat":
+                        lines = output.splitlines(keepends=True)
+                        if command == "head":
+                            output = "".join(lines[:count])
+                        else:
+                            output = "".join(lines[-count:]) if count else ""
+
+                    view = path[:-1]
                 else:
                     raise ValueError(f"Unknown command: {command}. Try help.")
 
