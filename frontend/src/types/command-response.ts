@@ -10,7 +10,15 @@ export type CommandResponse = {
         entries: Entry[];
         output: string;
         error: boolean;
-    }
+        tree: TreeNode[];
+    };
+
+export type TreeNode = Entry & {
+  path: string;
+  parentPath: string | null;
+  depth: number;
+  role: "active" | "ancestor" | "sibling" | "child";
+    };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
         return typeof value === "object" && value !== null;
@@ -25,11 +33,30 @@ function isEntry(value: unknown): value is Entry {
             );
     }
 
+function isTreeNode(value: unknown): value is TreeNode {
+  return isRecord(value) &&
+    isEntry(value) &&
+    typeof value.path === "string" &&
+    (typeof value.parentPath === "string" || value.parentPath === null) &&
+    typeof value.depth === "number" &&
+    Number.isInteger(value.depth)
+    && value.depth >= 0 &&
+    (
+        value.role === "active" ||
+        value.role === "ancestor" ||
+        value.role === "sibling" ||
+        value.role === "child"
+    );
+}
+
 export function isCommandResponse(value: unknown): value is CommandResponse {
         return isRecord(value) &&
             typeof value.cwd === "string" &&
             typeof value.view === "string" &&
             typeof value.output === "string" &&
             typeof value.error === "boolean" &&
-            Array.isArray(value.entries) && value.entries.every(isEntry);
+            Array.isArray(value.entries) &&
+            value.entries.every(isEntry) &&
+            Array.isArray(value.tree) &&
+            value.tree.every(isTreeNode);
     }
