@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from multiprocessing.managers import Value
 from typing import Literal
 
 Path = tuple[str, ...]
@@ -113,28 +112,28 @@ class FileSystem:
             target = self.resolve(cwd, text)
             if self.entries[target].kind != "folder":
                 raise ValueError("Expected destination folder.")
-            else:
-                target = self._child_path(cwd, text)
+        else:
+            target = self._child_path(cwd, text)
 
-            existing = self.entries.get(target)
-            if existing is not None and existing.kind == "folder":
-                target = (*target, source[-1])
+        existing = self.entries.get(target)
+        if existing is not None and existing.kind == "folder":
+            target = (*target, source[-1])
 
-            if target[:len(source)] == source:
-                raise ValueError("Cannot move entry into itself.")
-            if target in self.entries:
-                raise ValueError("Destination already exists.")
+        if target[:len(source)] == source:
+            raise ValueError("Cannot move entry into itself.")
+        if target in self.entries:
+            raise ValueError("Destination already exists.")
 
-            originals = self._subtree(source)
-            replacements = {
-                (*target, *key[len(source):]): self.entries[key]
-                for key in originals
-            }
-            for key in originals:
-                del self.entries[key]
+        originals = self._subtree(source)
+        replacements = {
+            (*target, *key[len(source):]): self.entries[key]
+            for key in originals
+        }
+        for key in originals:
+            del self.entries[key]
 
-            self.entries.update(replacements)
-            return target
+        self.entries.update(replacements)
+        return target
 
     def remove(self, path: Path, *, recursive: bool = False) -> None:
         entry = self.entries.get(path)

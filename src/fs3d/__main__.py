@@ -3,7 +3,7 @@ import secrets
 import webbrowser
 from threading import Lock
 from typing import Any
-from .commands import CommandSession, format_path
+from .commands import CommandSession, build_command_registry, format_path
 from .model import create_ubuntu
 from .server import make_server
 
@@ -15,8 +15,8 @@ def main() -> None:
     parser.add_argument("--no-browser", action="store_true")
     options = parser.parse_args()
     token = secrets.token_urlsafe(24)
-    session = CommandSession(create_ubuntu())
     lock = Lock()
+    session = CommandSession(create_ubuntu(), build_command_registry())
 
 
     def run_command(line: str) -> dict[str, Any]:

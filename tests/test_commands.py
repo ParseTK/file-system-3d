@@ -1,10 +1,15 @@
 import unittest
-from src.fs3d.commands import CommandSession
-from src.fs3d.model import create_ubuntu
+
+from fs3d.commands import CommandSession, build_command_registry
+from fs3d.model import create_ubuntu
+
 
 class TestCommandSession(unittest.TestCase):
     def setUp(self):
-        self.session = CommandSession(create_ubuntu())
+        self.session = CommandSession(
+            create_ubuntu(),
+            build_command_registry(),
+        )
 
     def test_ls_changes_view_but_pwd_still_reports_cwd(self):
         result = self.session.execute("ls /etc")

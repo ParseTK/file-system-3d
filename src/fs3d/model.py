@@ -6,7 +6,11 @@ UBUNTU_ENTRIES: dict[Path, Entry] = {
     ("home",): Entry("folder"),
     ("home", "student"): Entry("folder"),
     ("home", "student", "Documents"): Entry("folder"),
-    ("home", "student", "Documents", "notes.txt"): Entry("file", content="Filesystem practice\n"),
+    ("home", "student", "Documents", "notes.txt"): Entry("file", content=(
+                                                                            "Filesystem practice\n"
+                                                                            "Check your location.\n"
+                                                                            "Remove the file.\n"
+                                                                        )),
     ("home", "student", "Downloads"): Entry("folder"),
 }
 
