@@ -16,6 +16,16 @@ class CommandSession:
         self.cwd: Path = ()
         self.view: Path = ()
 
+    def _split_command(self, line: str) -> list[str]:
+        if not self.file_system.path_rules.windows:
+            return shlex.split(line)
+
+        lexer = shlex.shlex(line, posix=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        lexer.escape = ""
+        return list(lexer)
+
     def execute(self, line: str) -> CommandResult:
         context = CommandContext(
             file_system=self.file_system,
@@ -24,7 +34,7 @@ class CommandSession:
         )
 
         try:
-            words = shlex.split(line)
+            words = self._split_command(line)
             if not words:
                 return context.result()
 

@@ -1,5 +1,5 @@
 from ...file_system import Path
-from ..contract import Command, CommandContext, CommandResult, format_path
+from ..contract import Command, CommandContext, CommandResult
 
 
 def _require_paths(args: list[str], count: int, usage: str) -> None:
@@ -18,7 +18,7 @@ class MkdirCommand(Command):
     def execute(self, context: CommandContext, args: list[str]) -> CommandResult:
         _require_paths(args, 1, self.usage)
         path = context.file_system.mkdir(context.cwd, args[0])
-        return context.result(format_path(path), view=path[:-1])
+        return context.result(context.file_system.format_path(path), view=path[:-1])
 
 
 class TouchCommand(Command):
@@ -27,7 +27,7 @@ class TouchCommand(Command):
     def execute(self, context: CommandContext, args: list[str]) -> CommandResult:
         _require_paths(args, 1, self.usage)
         path = context.file_system.touch(context.cwd, args[0])
-        return context.result(format_path(path), view=path[:-1])
+        return context.result(context.file_system.format_path(path), view=path[:-1])
 
 
 class MvCommand(Command):
@@ -39,7 +39,8 @@ class MvCommand(Command):
         _protect_working_directory(source, context.cwd)
 
         target = context.file_system.move(context.cwd, source, args[1])
-        output = f"Moved {format_path(source)} to {format_path(target)}"
+        display = context.file_system.format_path
+        output = f"Moved {display(source)} to {display(target)}"
         return context.result(output, view=target[:-1])
 
 
@@ -54,5 +55,6 @@ class RmCommand(Command):
         path = context.file_system.resolve(context.cwd, paths[0])
         _protect_working_directory(path, context.cwd)
         context.file_system.remove(path, recursive=recursive)
+        removed_path = context.file_system.format_path(path)
 
-        return context.result(f"Removed {format_path(path)}", view=path[:-1])
+        return context.result(f"Removed {removed_path}", view=path[:-1])

@@ -1,4 +1,3 @@
-from .commands import format_path
 from .file_system import Entry, FileSystem, Path
 
 
@@ -8,19 +7,23 @@ def build_directory_tree(
     children: list[tuple[str, Entry]],
 ) -> list[dict[str, object]]:
     nodes: list[dict[str, object]] = []
+    display = file_system.format_path
 
     def add(path: Path, entry: Entry, role: str) -> None:
         nodes.append({
-            "path": format_path(path),
-            "parentPath": format_path(path[:-1]) if path else None,
-            "name": path[-1] if path else "/",
+            "path": display(path),
+            "parentPath": display(path[:-1]) if path else None,
+            "name": path[-1] if path else display(()),
             "kind": entry.kind,
             "purpose": entry.purpose,
             "depth": len(path),
             "role": role,
         })
 
-    add((), file_system.entries[()], "active" if not view else "ancestor")
+    root_entry = file_system.get_entry(())
+    root_role = "active" if not view else "ancestor"
+    add((), root_entry, root_role)
+
     for depth in range(1, len(view) + 1):
         parent = view[:depth - 1]
         for name, entry in file_system.list_directory(parent):

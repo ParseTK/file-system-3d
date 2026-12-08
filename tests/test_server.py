@@ -10,11 +10,17 @@ class TestServer(unittest.TestCase):
     def setUp(self):
         self.calls = []
 
-        def run_command(line):
-            self.calls.append(line)
+        def run_command(line, model):
+            self.calls.append((line, model))
             return {"output": "/"}
 
-        self.server = make_server(0, "test-token", run_command)
+        self.server = make_server(
+            0,
+            "test-token",
+            run_command,
+            allowed_models={"ubuntu", "windows", "macos"},
+        )
+
         self.url = f"http://127.0.0.1:{self.server.server_port}/command"
         self.worker = Thread(target=self.server.serve_forever)
         self.worker.start()
@@ -36,7 +42,7 @@ class TestServer(unittest.TestCase):
         )
         with urlopen(request, timeout=3) as response:
             self.assertEqual({"output": "/"}, json.load(response))
-        self.assertEqual(["pwd"], self.calls)
+        self.assertEqual([("pwd", "ubuntu")], self.calls)
 
     def test_missing_token_is_rejected(self):
         with self.assertRaises(HTTPError) as caught:
