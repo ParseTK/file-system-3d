@@ -34,19 +34,21 @@ function isEntry(value: unknown): value is Entry {
     }
 
 function isTreeNode(value: unknown): value is TreeNode {
-  return isRecord(value) &&
-    isEntry(value) &&
+  return (
+    isRecord(value) &&
     typeof value.path === "string" &&
     (typeof value.parentPath === "string" || value.parentPath === null) &&
     typeof value.depth === "number" &&
-    Number.isInteger(value.depth)
-    && value.depth >= 0 &&
+    Number.isInteger(value.depth) &&
+    value.depth >= 0 &&
     (
-        value.role === "active" ||
-        value.role === "ancestor" ||
-        value.role === "sibling" ||
-        value.role === "child"
-    );
+      value.role === "active" ||
+      value.role === "ancestor" ||
+      value.role === "sibling" ||
+      value.role === "child"
+    ) &&
+    isEntry(value)
+  );
 }
 
 export function isCommandResponse(value: unknown): value is CommandResponse {
