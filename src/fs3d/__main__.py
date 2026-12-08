@@ -3,8 +3,8 @@ import secrets
 import webbrowser
 from threading import Lock
 from typing import Any
-from .commands import CommandSession, build_command_registry, format_path
-from .model import create_ubuntu
+from fs3d.models.catalog import MODEL_FACTORIES
+from .commands import CommandSession, build_command_registry
 from .server import make_server
 from .directory_tree import build_directory_tree
 
@@ -16,10 +16,16 @@ def main() -> None:
     options = parser.parse_args()
     token = secrets.token_urlsafe(24)
     lock = Lock()
-    session = CommandSession(create_ubuntu(), build_command_registry())
+    sessions = {
+        model: CommandSession(create(), build_command_registry())
+        for model, create in MODEL_FACTORIES.items()
+    }
 
 
-    def run_command(line: str) -> dict[str, Any]:
+    def run_command(line: str, model: str) -> dict[str, Any]:
+        session = sessions[model]
+        file_system = session.file_system
+
         with lock:
             result = session.execute(line)
             tree = build_directory_tree(
@@ -28,8 +34,9 @@ def main() -> None:
                 result.entries,
             )
         return {
-            "cwd": format_path(result.cwd),
-            "view": format_path(result.view),
+            "model": model,
+            "cwd": file_system.format_path(result.cwd),
+            "view": file_system.format_path(result.view),
             "output": result.output,
             "error": result.error,
             "entries": [
@@ -43,7 +50,12 @@ def main() -> None:
             "tree": tree,
         }
 
-    with make_server(options.port, token, run_command) as server:
+    with make_server(
+            options.port,
+            token,
+            run_command,
+            allowed_models=MODEL_FACTORIES,
+    ) as server:
         url = f"http://127.0.0.1:{server.server_port}/#{token}"
         print(url, flush=True)
         if not options.no_browser:

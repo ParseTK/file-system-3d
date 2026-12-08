@@ -1,4 +1,4 @@
-from .file_system import Entry, FileSystem, Path
+from fs3d.file_system import Entry, FileSystem, Path
 
 UBUNTU_ENTRIES: dict[Path, Entry] = {
     (): Entry("folder", purpose="Starting point for absolute paths."),

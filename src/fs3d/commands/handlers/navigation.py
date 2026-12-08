@@ -1,4 +1,4 @@
-from ..contract import Command, CommandContext, CommandResult, format_path
+from ..contract import Command, CommandContext, CommandResult
 
 
 class LsCommand(Command):
@@ -32,4 +32,4 @@ class PwdCommand(Command):
         if args:
             raise ValueError(f"Usage: {self.usage}")
 
-        return context.result(format_path(context.cwd))
+        return context.result(context.file_system.format_path(context.cwd))

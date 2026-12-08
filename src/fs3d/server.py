@@ -1,7 +1,7 @@
 import hmac
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,15 +29,23 @@ ASSETS: dict[str, tuple[str, str]] = {
     "/js/ui/details.js": ("js/ui/details.js", "text/javascript"),
 }
 
-RunCommand = Callable[[str], dict[str, Any]]
+RunCommand = Callable[[str, str], dict[str, Any]]
 
 
 class Handler(BaseHTTPRequestHandler):
     timeout = REQUEST_TIMEOUT_SECONDS
 
-    def __init__(self, *args, run_command: RunCommand, token: str, **kwargs) -> None:
+    def __init__(
+        self,
+        *args,
+        run_command: RunCommand,
+        token: str,
+        allowed_models: frozenset[str],
+        **kwargs,
+    ) -> None:
         self.run_command = run_command
         self.token = token
+        self.allowed_models = allowed_models
         super().__init__(*args, **kwargs)
 
     def _send_body(
@@ -149,8 +157,13 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
+        model = request.get("model", "ubuntu")
+        if not isinstance(model, str) or model not in self.allowed_models:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"message": "Unknown OS model."})
+            return
+
         try:
-            result = self.run_command(request["line"])
+            result = self.run_command(request["line"], model)
         except Exception:
             LOGGER.exception("Failed to run an FS3D command")
             self._send_json(
@@ -162,6 +175,17 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.OK, result)
 
 
-def make_server(port: int, token: str, run_command: RunCommand) -> ThreadingHTTPServer:
-    handler = partial(Handler, run_command=run_command, token=token)
+def make_server(
+    port: int,
+    token: str,
+    run_command: RunCommand,
+    *,
+    allowed_models: Collection[str],
+) -> ThreadingHTTPServer:
+    handler = partial(
+        Handler,
+        run_command=run_command,
+        token=token,
+        allowed_models=frozenset(allowed_models),
+    )
     return ThreadingHTTPServer(("127.0.0.1", port), handler)

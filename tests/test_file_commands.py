@@ -1,7 +1,7 @@
 import unittest
 
 from fs3d.commands import CommandSession, build_command_registry
-from fs3d.model import create_ubuntu
+from fs3d.models.model import create_ubuntu
 
 
 class TestFileCommands(unittest.TestCase):
