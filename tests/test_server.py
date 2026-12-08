@@ -26,8 +26,14 @@ class TestServer(unittest.TestCase):
         self.server.server_close()
 
     def test_valid_json_reaches_dispatch(self):
-        request = Request(self.url, b'{"line":"pwd"}',
-                          {"X-FS3D-Token": "test-token"})
+        request = Request(
+            self.url,
+            b'{"line":"pwd"}',
+            {
+                "Content-Type": "application/json",
+                "X-FS3D-Token": "test-token",
+            },
+        )
         with urlopen(request, timeout=3) as response:
             self.assertEqual({"output": "/"}, json.load(response))
         self.assertEqual(["pwd"], self.calls)

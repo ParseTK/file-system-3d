@@ -1,80 +1,167 @@
 import hmac
 import json
+import logging
+from collections.abc import Callable
 from functools import partial
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
-from importlib.resources.abc import Traversable
+from typing import Any
 
+LOGGER = logging.getLogger(__name__)
 
-MAX_BODY_BYTES: int = 8_192
-WEB: Traversable = files("fs3d").joinpath("web")
+MAX_BODY_BYTES = 8_192
+REQUEST_TIMEOUT_SECONDS = 5
+
+WEB = files("fs3d").joinpath("web")
 ASSETS: dict[str, tuple[str, str]] = {
     "/": ("index.html", "text/html"),
+    "/style.css": ("style.css", "text/css"),
     "/js/app.js": ("js/app.js", "text/javascript"),
     "/js/api/api.js": ("js/api/api.js", "text/javascript"),
-    "/js/types/command-response.js": ("js/types/command-response.js", "text/javascript"),
+    "/js/types/command-response.js": (
+        "js/types/command-response.js",
+        "text/javascript",
+    ),
+    "/js/graph/layout.js": ("js/graph/layout.js", "text/javascript"),
+    "/js/graph/render.js": ("js/graph/render.js", "text/javascript"),
+    "/js/graph/interaction.js": ("js/graph/interaction.js", "text/javascript"),
+    "/js/ui/details.js": ("js/ui/details.js", "text/javascript"),
 }
 
+RunCommand = Callable[[str], dict[str, Any]]
+
+
 class Handler(BaseHTTPRequestHandler):
-    def __init__(self, *args, run_command, token, **kwargs) -> None:
+    timeout = REQUEST_TIMEOUT_SECONDS
+
+    def __init__(self, *args, run_command: RunCommand, token: str, **kwargs) -> None:
         self.run_command = run_command
         self.token = token
         super().__init__(*args, **kwargs)
 
-    def send_body(self, status, body, content_type) -> None:
+    def _send_body(
+        self,
+        status: HTTPStatus,
+        body: bytes,
+        content_type: str,
+    ) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", content_type + "; charset=utf-8")
+        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                            "default-src 'self'; frame-ancestors 'none'")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; frame-ancestors 'none'",
+        )
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self._send_body(status, body, "application/json")
+
     def do_GET(self) -> None:
-        asset = ASSETS.get(self.path)
+        path, _, _query = self.path.partition("?")
+        asset = ASSETS.get(path)
 
         if asset is None:
-            self.send_error(404)
+            self.send_error(HTTPStatus.NOT_FOUND)
             return
 
         filename, content_type = asset
-
         try:
             body = WEB.joinpath(*filename.split("/")).read_bytes()
         except FileNotFoundError:
-            self.send_error(404, "Asset missing. Build frontend first.")
+            self.send_error(
+                HTTPStatus.NOT_FOUND,
+                "Asset missing. Build the frontend or reinstall the wheel.",
+            )
             return
 
-        self.send_body(200, body, content_type)
+        self._send_body(HTTPStatus.OK, body, content_type)
 
     def do_POST(self) -> None:
-        if self.path != "/command":
-            self.send_error(404)
+        path, _, _query = self.path.partition("?")
+        if path != "/command":
+            self._send_json(HTTPStatus.NOT_FOUND, {"message": "Route not found."})
             return
 
         token = self.headers.get("X-FS3D-Token", "")
         if not token.isascii() or not hmac.compare_digest(token, self.token):
-            self.send_error(403)
+            self._send_json(HTTPStatus.FORBIDDEN, {"message": "Invalid session token."})
+            return
+
+        if self.headers.get_content_type() != "application/json":
+            self._send_json(
+                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+                {"message": "Expected application/json."},
+            )
+            return
+
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"message": "Expected one Content-Length header."},
+            )
+            return
+
+        raw_length = lengths[0].strip()
+        if not raw_length.isascii() or not raw_length.isdecimal():
+            self._send_json(HTTPStatus.BAD_REQUEST, {"message": "Invalid request size."})
+            return
+
+        # Compare the digit count before converting to an integer.
+        digits = raw_length.lstrip("0") or "0"
+        if len(digits) > len(str(MAX_BODY_BYTES)) or int(digits) > MAX_BODY_BYTES:
+            self._send_json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                {"message": "Command request is too large."},
+            )
+            return
+
+        length = int(digits)
+        try:
+            body = self.rfile.read(length)
+        except TimeoutError:
+            self._send_json(HTTPStatus.REQUEST_TIMEOUT, {"message": "Request timed out."})
+            return
+
+        if len(body) != length:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"message": "Incomplete request body."},
+            )
             return
 
         try:
-            length = int(self.headers.get("Content-Length", 0))
-            if length <= 0 or length > MAX_BODY_BYTES:
-                raise ValueError("Invalid request size.")
-            request = json.loads(self.rfile.read(length).decode("utf-8"))
-            if not isinstance(request, dict) or not isinstance(request.get("line"), str):
-                raise ValueError("Expected JSON Object with line string")
-        except ValueError as exception:
-            body = json.dumps({"message": str(exception)}).encode("utf-8")
-            self.send_body(400, body, "application/json")
+            request = json.loads(body.decode("utf-8"))
+        except (ValueError, RecursionError):
+            self._send_json(HTTPStatus.BAD_REQUEST, {"message": "Invalid JSON."})
             return
 
-        body = json.dumps(self.run_command(request["line"])).encode("utf-8")
-        self.send_body(200, body, "application/json")
+        if not isinstance(request, dict) or not isinstance(request.get("line"), str):
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"message": "Expected a JSON object with a line string."},
+            )
+            return
 
-def make_server(port, token, run_command) -> ThreadingHTTPServer:
+        try:
+            result = self.run_command(request["line"])
+        except Exception:
+            LOGGER.exception("Failed to run an FS3D command")
+            self._send_json(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                {"message": "The server could not run the command."},
+            )
+            return
+
+        self._send_json(HTTPStatus.OK, result)
+
+
+def make_server(port: int, token: str, run_command: RunCommand) -> ThreadingHTTPServer:
     handler = partial(Handler, run_command=run_command, token=token)
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
-

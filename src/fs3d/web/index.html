@@ -17,6 +17,13 @@
     <button id="run" type="submit">Run</button>
   </form>
   <pre id="output" role="status"></pre>
+  <section aria-labelledby="details-title">
+    <h2 id="details-title">Details</h2>
+    <p>Purpose</p>
+    <div id="details" aria-live="polite"></div>
+  </section>
+  <h2 id="directory-contents-title" tabindex="-1">Directory contents</h2>
+  <ul id="entries"></ul>
   <section aria-labelledby="web-title">
     <h2 id="web-title">Directory web</h2>
     <p>Each row shows one directory level.</p>
@@ -27,12 +34,5 @@
       </canvas>
     </div>
   </section>
-  <section aria-labelledby="details-title">
-    <h2 id="details-title">Details</h2>
-    <p>Purpose</p>
-    <div id="details" aria-live="polite"></div>
-  </section>
-  <h2 id="directory-contents-title" tabindex="-1">Directory contents</h2>
-  <ul id="entries"></ul>
 </body>
 </html>
