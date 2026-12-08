@@ -5,6 +5,7 @@ export type Entry = {
     };
 
 export type CommandResponse = {
+        model: ModelId;
         cwd: string;
         view: string;
         entries: Entry[];

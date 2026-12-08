@@ -159,15 +159,16 @@ graphElements.zoomOutButton.addEventListener("click", () => {
   repaintGraph();
 });
 
-terminalElements.form.addEventListener("submit", async event => {
-  event.preventDefault();
-
 modelSelector.addEventListener("change", () => {
   const choice = modelSelector.value;
+
   if (isModelId(choice) && choice !== currentModel) {
     void runCommand("", choice);
   }
 });
+
+terminalElements.form.addEventListener("submit", async event => {
+  event.preventDefault();
 
   const input = terminalElements.input;
   const submittedText = input.value;

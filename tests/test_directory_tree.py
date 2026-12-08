@@ -1,7 +1,7 @@
 import unittest
 
 from fs3d.directory_tree import build_directory_tree
-from fs3d.models.model import create_ubuntu
+from fs3d.models.ubuntu import create_ubuntu
 
 
 class TestDirectoryTree(unittest.TestCase):

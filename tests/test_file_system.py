@@ -1,5 +1,5 @@
 import unittest
-from fs3d.models.model import create_ubuntu
+from fs3d.models.ubuntu import create_ubuntu
 
 
 class TestFileSystem(unittest.TestCase):
