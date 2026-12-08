@@ -6,7 +6,7 @@ from typing import Any
 from .commands import CommandSession, build_command_registry, format_path
 from .model import create_ubuntu
 from .server import make_server
-
+from .directory_tree import build_directory_tree
 
 
 def main() -> None:
@@ -22,15 +22,25 @@ def main() -> None:
     def run_command(line: str) -> dict[str, Any]:
         with lock:
             result = session.execute(line)
+            tree = build_directory_tree(
+                session.file_system,
+                result.view,
+                result.entries,
+            )
         return {
             "cwd": format_path(result.cwd),
             "view": format_path(result.view),
             "output": result.output,
             "error": result.error,
             "entries": [
-                {"name": name, "kind": entry.kind, "purpose": entry.purpose}
+                {
+                    "name": name,
+                    "kind": entry.kind,
+                    "purpose": entry.purpose
+                }
                 for name, entry in result.entries
             ],
+            "tree": tree,
         }
 
     with make_server(options.port, token, run_command) as server:

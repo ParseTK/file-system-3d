@@ -14,7 +14,15 @@ fs3d = "fs3d.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-fs3d = ["web/*.html", "web/js/*.js", "web/js/api/*.js", "web/js/types/*.js"]
+fs3d = [
+    "web/*.html",
+    "web/*.css",
+    "web/js/*.js",
+    "web/js/api/*.js",
+    "web/js/types/*.js",
+    "web/js/graph/*.js",
+    "web/js/ui/*.js",
+]
 
 
 

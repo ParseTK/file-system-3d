@@ -1,0 +1,19 @@
+body {
+  color: #e1ecf5;
+  background: #0b1622;
+  font-family: system-ui, sans-serif;
+  margin: 24px;
+}
+button, input { font: inherit; }
+button:focus-visible, input:focus-visible, .graph-viewport:focus-visible {
+  outline: 2px solid #65f1ca;
+}
+.graph-viewport {
+  margin-top: 8px;
+  overflow: auto;
+  max-height: 56vh;
+  border: 1px solid #36516a;
+  background: #101e2d;
+}
+canvas { display: block; margin-inline: auto; }
+#entries li { margin-block: 4px; }
