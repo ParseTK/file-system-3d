@@ -2,7 +2,12 @@ import { sendCommand } from "./api/api.js";
 import { bindGraphInteraction } from "./graph/interaction.js";
 import { layoutTree, type Scene } from "./graph/layout.js";
 import { renderTree } from "./graph/render.js";
-import type { CommandResponse, TreeNode } from "./types/command-response.js";
+import {
+  isModelId,
+  type CommandResponse,
+  type ModelId,
+  type TreeNode,
+} from "./types/command-response.js";
 import { showDetails } from "./ui/details.js";
 
 function requireElement<T extends Element>(
@@ -36,11 +41,13 @@ const graphElements = {
   zoomOutButton: requireElement("#zoom-out", HTMLButtonElement),
 };
 
+const modelSelector = requireElement("#filesystem", HTMLSelectElement);
 const token = location.hash.slice(1);
 const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 1.75;
 const ZOOM_STEP = 0.15;
 
+let currentModel: ModelId = "ubuntu";
 let scene: Scene | null = null;
 let activeNode: TreeNode | null = null;
 let selectedNode: TreeNode | null = null;
@@ -61,7 +68,7 @@ function selectNode(node: TreeNode | null): void {
 async function openFolder(node: TreeNode): Promise<void> {
   if (node.kind !== "folder") return;
 
-  const quotedPath = "'" + node.path.replaceAll("'", "'\\''") + "'";
+  const quotedPath = "'" + node.path.replaceAll("'", "'\"'\"'") + "'";
   const result = await runCommand("cd " + quotedPath);
 
   if (result !== null) {
@@ -101,13 +108,18 @@ function updateDirectory(result: CommandResponse): void {
   terminalElements.entries.replaceChildren(...items);
 }
 
-async function runCommand(line: string): Promise<CommandResponse | null> {
+async function runCommand(
+  line: string,
+  requestedModel: ModelId = currentModel,
+): Promise<CommandResponse | null> {
   if (terminalElements.runButton.disabled) return null;
 
   terminalElements.runButton.disabled = true;
+  modelSelector.disabled = true;
 
   try {
-    const result = await sendCommand(line, token);
+    const result = await sendCommand(line, token, requestedModel);
+    currentModel = result.model;
 
     terminalElements.workingDirectory.textContent = result.cwd;
     terminalElements.displayedDirectory.textContent = result.view;
@@ -123,6 +135,8 @@ async function runCommand(line: string): Promise<CommandResponse | null> {
     return null;
   } finally {
     terminalElements.runButton.disabled = false;
+    modelSelector.value = currentModel;
+    modelSelector.disabled = false;
   }
 }
 
@@ -147,6 +161,13 @@ graphElements.zoomOutButton.addEventListener("click", () => {
 
 terminalElements.form.addEventListener("submit", async event => {
   event.preventDefault();
+
+modelSelector.addEventListener("change", () => {
+  const choice = modelSelector.value;
+  if (isModelId(choice) && choice !== currentModel) {
+    void runCommand("", choice);
+  }
+});
 
   const input = terminalElements.input;
   const submittedText = input.value;

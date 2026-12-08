@@ -1,6 +1,7 @@
 import {
     isCommandResponse,
     type CommandResponse,
+    type ModelId,
 } from "../types/command-response.js";
 
 const COMMAND_URL = "/command";
@@ -10,6 +11,7 @@ const HTTP_FORBIDDEN = 403;
 export async function sendCommand(
     line: string,
     token: string,
+    model: ModelId,
 ): Promise<CommandResponse> {
     let response: Response;
 
@@ -20,7 +22,7 @@ export async function sendCommand(
                 "Content-Type": "application/json",
                 "X-FS3D-Token": token,
             },
-            body: JSON.stringify({ line }),
+            body: JSON.stringify({ line, model }),
         });
     } catch (error) {
         throw new Error("Unable to connect to server.", { cause: error});

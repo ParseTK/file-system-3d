@@ -20,9 +20,17 @@ export type TreeNode = Entry & {
   role: "active" | "ancestor" | "sibling" | "child";
     };
 
+export type ModelId = "ubuntu" | "windows" | "macos";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
         return typeof value === "object" && value !== null;
     }
+
+export function isModelId(value: unknown): value is ModelId {
+  return value === "ubuntu" ||
+  value === "windows" ||
+  value === "macos";
+}
 
 function isEntry(value: unknown): value is Entry {
         return (
