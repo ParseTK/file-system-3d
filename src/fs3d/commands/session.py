@@ -1,6 +1,6 @@
 import shlex
 from collections.abc import Mapping
-
+from dataclasses import replace
 from ..file_system import FileSystem, Path
 from .contract import Command, CommandContext, CommandResult
 
@@ -44,6 +44,7 @@ class CommandSession:
                 raise ValueError(f"Unknown command: {name}. Try help.")
 
             result = handler.execute(context, args)
+            result = replace(result, command_name=name)
         except ValueError as exc:
             return context.result(str(exc), error=True)
 

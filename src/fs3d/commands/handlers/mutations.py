@@ -1,5 +1,5 @@
 from ...file_system import Path
-from ..contract import Command, CommandContext, CommandResult
+from ..contract import Command, CommandContext, CommandResult, FileOperation
 
 
 def _require_paths(args: list[str], count: int, usage: str) -> None:
@@ -27,7 +27,10 @@ class TouchCommand(Command):
     def execute(self, context: CommandContext, args: list[str]) -> CommandResult:
         _require_paths(args, 1, self.usage)
         path = context.file_system.touch(context.cwd, args[0])
-        return context.result(context.file_system.format_path(path), view=path[:-1])
+        return context.result(
+            context.file_system.format_path(path), view=path[:-1],
+            file_operation=FileOperation(path, "file"),
+        )
 
 
 class MvCommand(Command):
@@ -37,11 +40,14 @@ class MvCommand(Command):
         _require_paths(args, 2, self.usage)
         source = context.file_system.resolve(context.cwd, args[0])
         _protect_working_directory(source, context.cwd)
-
+        kind = context.file_system.get_entry(source).kind
         target = context.file_system.move(context.cwd, source, args[1])
         display = context.file_system.format_path
         output = f"Moved {display(source)} to {display(target)}"
-        return context.result(output, view=target[:-1])
+        return context.result(
+            output, view=target[:-1],
+            file_operation=FileOperation(source, kind, target),
+        )
 
 
 class RmCommand(Command):
@@ -54,7 +60,11 @@ class RmCommand(Command):
 
         path = context.file_system.resolve(context.cwd, paths[0])
         _protect_working_directory(path, context.cwd)
+        kind = context.file_system.get_entry(path).kind
         context.file_system.remove(path, recursive=recursive)
         removed_path = context.file_system.format_path(path)
 
-        return context.result(f"Removed {removed_path}", view=path[:-1])
+        return context.result(
+            f"Removed {removed_path}", view=path[:-1],
+            file_operation=FileOperation(path, kind),
+        )

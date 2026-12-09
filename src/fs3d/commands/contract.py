@@ -1,8 +1,12 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-
 from ..file_system import Entry, FileSystem, Path
 
+@dataclass(frozen=True)
+class FileOperation:
+    path: Path
+    kind: str
+    destination: Path | None = None
 
 @dataclass
 class CommandResult:
@@ -11,7 +15,8 @@ class CommandResult:
     entries: list[tuple[str, Entry]]
     output: str = ""
     error: bool = False
-
+    command_name: str | None = None
+    file_operation: FileOperation | None = None
 
 @dataclass(frozen=True)
 class CommandContext:
@@ -26,6 +31,7 @@ class CommandContext:
         cwd: Path | None = None,
         view: Path | None = None,
         error: bool = False,
+        file_operation: FileOperation | None = None,
     ) -> CommandResult:
         working_directory = self.cwd if cwd is None else cwd
         displayed_directory = self.view if view is None else view
@@ -36,8 +42,8 @@ class CommandContext:
             entries=self.file_system.list_directory(displayed_directory),
             output=output,
             error=error,
+            file_operation=file_operation,
         )
-
 
 class Command(ABC):
     usage: str

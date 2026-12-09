@@ -12,6 +12,7 @@ export type CommandResponse = {
         output: string;
         error: boolean;
         tree: TreeNode[];
+        lab?: LabProgress;
     };
 
 export type TreeNode = Entry & {
@@ -21,7 +22,28 @@ export type TreeNode = Entry & {
   role: "active" | "ancestor" | "sibling" | "child";
     };
 
+export type LabProgress = {
+  completed: number;
+  total: number;
+  title: string;
+  task: string;
+  hint: string;
+};
+
 export type ModelId = "ubuntu" | "windows" | "macos";
+
+
+function isLabProgress(value: unknown): value is LabProgress {
+  return isRecord(value) &&
+    typeof value.completed === "number" &&
+    Number.isInteger(value.completed) && value.completed >= 0 &&
+    typeof value.total === "number" &&
+    Number.isInteger(value.total) && value.total > 0 &&
+    value.completed <= value.total &&
+    typeof value.title === "string" &&
+    typeof value.task === "string" &&
+    typeof value.hint === "string";
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
         return typeof value === "object" && value !== null;
@@ -69,5 +91,6 @@ export function isCommandResponse(value: unknown): value is CommandResponse {
             Array.isArray(value.entries) &&
             value.entries.every(isEntry) &&
             Array.isArray(value.tree) &&
-            value.tree.every(isTreeNode);
+            value.tree.every(isTreeNode) &&
+            (value.lab === undefined || isLabProgress(value.lab));
     }
