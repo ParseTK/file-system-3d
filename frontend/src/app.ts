@@ -1,7 +1,8 @@
-import { sendCommand } from "./api/api.js";
 import { bindGraphInteraction } from "./graph/interaction.js";
 import { layoutTree, type Scene } from "./graph/layout.js";
 import { renderTree } from "./graph/render.js";
+import { sendCommand, sendLabCommand } from "./api/api.js";
+import { renderLab, type LabElements } from "./ui/lab-panel.js";
 import {
   isModelId,
   type CommandResponse,
@@ -41,6 +42,19 @@ const graphElements = {
   zoomOutButton: requireElement("#zoom-out", HTMLButtonElement),
 };
 
+const labElements: LabElements = {
+  panel: requireElement("#lab-panel", HTMLElement),
+  progress: requireElement("#lab-progress", HTMLElement),
+  title: requireElement("#lab-title", HTMLElement),
+  task: requireElement("#lab-task", HTMLElement),
+  hint: requireElement("#lab-hint", HTMLElement),
+  hintButton: requireElement("#lab-hint-button", HTMLButtonElement),
+};
+
+const startLabButton = requireElement("#lab-start", HTMLButtonElement);
+const retryLabButton = requireElement("#lab-retry", HTMLButtonElement);
+const restartLabButton = requireElement("#lab-restart", HTMLButtonElement);
+const exitLabButton = requireElement("#lab-exit", HTMLButtonElement);
 const modelSelector = requireElement("#filesystem", HTMLSelectElement);
 const token = location.hash.slice(1);
 const MIN_ZOOM = 0.55;
@@ -52,6 +66,7 @@ let scene: Scene | null = null;
 let activeNode: TreeNode | null = null;
 let selectedNode: TreeNode | null = null;
 let zoom = 1;
+let labActive = false;
 
 function repaintGraph(): void {
   if (scene) {
@@ -108,18 +123,36 @@ function updateDirectory(result: CommandResponse): void {
   terminalElements.entries.replaceChildren(...items);
 }
 
-async function runCommand(
-  line: string,
-  requestedModel: ModelId = currentModel,
-): Promise<CommandResponse | null> {
-  if (terminalElements.runButton.disabled) return null;
+async function applyRequest(
+    request: () => Promise<CommandResponse>,
+    ): Promise<CommandResponse | null> {
+  if (terminalElements.runButton.disabled) {
+    return null;
+  }
+
+  const labButtons = [
+    startLabButton,
+    retryLabButton,
+    restartLabButton,
+    exitLabButton,
+  ];
 
   terminalElements.runButton.disabled = true;
   modelSelector.disabled = true;
 
+  for (const button of labButtons) {
+    button.disabled = true;
+  }
+
   try {
-    const result = await sendCommand(line, token, requestedModel);
-    currentModel = result.model;
+    const result = await request();
+    labActive = result.lab !== undefined;
+    if (!labActive) {
+      currentModel = result.model;
+    }
+
+    startLabButton.hidden = labActive;
+    renderLab(labElements, result.lab ?? null);
 
     terminalElements.workingDirectory.textContent = result.cwd;
     terminalElements.displayedDirectory.textContent = result.view;
@@ -135,9 +168,18 @@ async function runCommand(
     return null;
   } finally {
     terminalElements.runButton.disabled = false;
-    modelSelector.value = currentModel;
-    modelSelector.disabled = false;
+    for (const button of labButtons) {
+      button.disabled = false;
   }
+    modelSelector.value = labActive ? "ubuntu" : currentModel;
+    modelSelector.disabled = labActive;
+  }
+}
+
+function runCommand(line: string, requestedModel: ModelId = currentModel) {
+  return applyRequest(() => labActive
+    ? sendLabCommand("run", line, token)
+    : sendCommand(line, token, requestedModel));
 }
 
 bindGraphInteraction(
@@ -157,6 +199,32 @@ graphElements.zoomInButton.addEventListener("click", () => {
 graphElements.zoomOutButton.addEventListener("click", () => {
   zoom = Math.max(MIN_ZOOM, zoom - ZOOM_STEP);
   repaintGraph();
+});
+
+startLabButton.addEventListener("click", async () => {
+  const result = await applyRequest(() => sendLabCommand("start", "", token));
+  if (result) terminalElements.input.focus();
+});
+
+retryLabButton.addEventListener("click", async () => {
+  const result = await applyRequest(() => sendLabCommand("retry", "", token));
+  if (result) terminalElements.input.focus();
+});
+restartLabButton.addEventListener("click", async () => {
+  const result = await applyRequest(() => sendLabCommand("restart", "", token));
+  if (result) terminalElements.input.focus();
+});
+
+exitLabButton.addEventListener("click", async () => {
+  const result = await applyRequest(() => sendCommand("", token, currentModel));
+  if (result) startLabButton.focus();
+});
+
+labElements.hintButton.addEventListener("click", () => {
+  labElements.hint.hidden = !labElements.hint.hidden;
+  labElements.hintButton.setAttribute(
+    "aria-expanded", String(!labElements.hint.hidden),
+  );
 });
 
 modelSelector.addEventListener("change", () => {

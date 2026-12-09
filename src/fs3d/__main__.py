@@ -3,8 +3,10 @@ import secrets
 import webbrowser
 from threading import Lock
 from typing import Any
+
+from fs3d.lab.session import GuidedLab
 from fs3d.models.catalog import MODEL_FACTORIES
-from .commands import CommandSession, build_command_registry
+from .commands import CommandSession, build_command_registry, CommandResult
 from .server import make_server
 from .directory_tree import build_directory_tree
 
@@ -21,18 +23,12 @@ def main() -> None:
         for model, create in MODEL_FACTORIES.items()
     }
 
+    lab: GuidedLab | None = None
 
-    def run_command(line: str, model: str) -> dict[str, Any]:
-        session = sessions[model]
+    def directory_payload(
+            session: CommandSession, result: CommandResult, model: str
+    ) -> dict[str, Any]:
         file_system = session.file_system
-
-        with lock:
-            result = session.execute(line)
-            tree = build_directory_tree(
-                session.file_system,
-                result.view,
-                result.entries,
-            )
         return {
             "model": model,
             "cwd": file_system.format_path(result.cwd),
@@ -40,21 +36,37 @@ def main() -> None:
             "output": result.output,
             "error": result.error,
             "entries": [
-                {
-                    "name": name,
-                    "kind": entry.kind,
-                    "purpose": entry.purpose
-                }
+                {"name": name, "kind": entry.kind, "purpose": entry.purpose}
                 for name, entry in result.entries
             ],
-            "tree": tree,
+            "tree": build_directory_tree(file_system, result.view, result.entries),
         }
+
+    def run_command(line: str, model: str) -> dict[str, Any]:
+        with lock:
+            session = sessions[model]
+            return directory_payload(session, session.execute(line), model)
+
+    def run_lab(action: str, line: str) -> dict[str, Any]:
+        nonlocal lab
+        with lock:
+            if action in {"start", "restart"}:
+                lab = GuidedLab()
+                line = ""
+            if lab is None:
+                raise ValueError("Start the guided lab first.")
+
+            result = lab.retry_step() if action == "retry" else lab.execute(line)
+            payload = directory_payload(lab.session, result, "ubuntu")
+            payload["lab"] = lab.progress()
+            return payload
 
     with make_server(
             options.port,
             token,
             run_command,
             allowed_models=MODEL_FACTORIES,
+            run_lab=run_lab,
     ) as server:
         url = f"http://127.0.0.1:{server.server_port}/#{token}"
         print(url, flush=True)

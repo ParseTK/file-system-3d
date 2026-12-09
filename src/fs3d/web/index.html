@@ -10,11 +10,12 @@
 <body>
   <h1>FS3D Terminal</h1>
   <label for="filesystem">Filesystem</label>
-<select id="filesystem">
-  <option value="ubuntu">Ubuntu</option>
-  <option value="windows">Windows</option>
-  <option value="macos">macOS</option>
-</select>
+  <select id="filesystem">
+    <option value="ubuntu">Ubuntu</option>
+    <option value="windows">Windows</option>
+    <option value="macos">macOS</option>
+  </select>
+  <button id="lab-start" type="button">Guided lab</button>
   <p>Working directory <code id="cwd">/</code></p>
   <p>Viewing <code id="view">/</code></p>
   <form id="terminal">
@@ -23,6 +24,19 @@
     <button id="run" type="submit">Run</button>
   </form>
   <pre id="output" role="status"></pre>
+  <section id="lab-panel" aria-labelledby="lab-title" hidden>
+    <div aria-live="polite">
+      <p id="lab-progress"></p>
+      <h2 id="lab-title"></h2>
+      <p id="lab-task"></p>
+    </div>
+    <button id="lab-hint-button" type="button"
+            aria-controls="lab-hint" aria-expanded="false">Show hint</button>
+    <button id="lab-retry" type="button">Retry step (reset practice files)</button>
+    <button id="lab-restart" type="button">Restart lab</button>
+    <button id="lab-exit" type="button">Exit lab</button>
+    <p id="lab-hint" hidden></p>
+  </section>
   <section aria-labelledby="details-title">
     <h2 id="details-title">Details</h2>
     <p>Purpose</p>

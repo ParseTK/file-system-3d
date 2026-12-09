@@ -27,10 +27,11 @@ ASSETS: dict[str, tuple[str, str]] = {
     "/js/graph/render.js": ("js/graph/render.js", "text/javascript"),
     "/js/graph/interaction.js": ("js/graph/interaction.js", "text/javascript"),
     "/js/ui/details.js": ("js/ui/details.js", "text/javascript"),
+    "/js/ui/lab-panel.js": ("js/ui/lab-panel.js", "text/javascript"),
 }
 
 RunCommand = Callable[[str, str], dict[str, Any]]
-
+RunLab = Callable[[str, str], dict[str, Any]]
 
 class Handler(BaseHTTPRequestHandler):
     timeout = REQUEST_TIMEOUT_SECONDS
@@ -41,11 +42,13 @@ class Handler(BaseHTTPRequestHandler):
         run_command: RunCommand,
         token: str,
         allowed_models: frozenset[str],
+        run_lab: RunLab | None = None,
         **kwargs,
     ) -> None:
         self.run_command = run_command
         self.token = token
         self.allowed_models = allowed_models
+        self.run_lab = run_lab
         super().__init__(*args, **kwargs)
 
     def _send_body(
@@ -92,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path, _, _query = self.path.partition("?")
-        if path != "/command":
+        if path not in {"/command", "/lab"}:
             self._send_json(HTTPStatus.NOT_FOUND, {"message": "Route not found."})
             return
 
@@ -157,11 +160,13 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/lab":
+            self._handle_lab(request)
+            return
         model = request.get("model", "ubuntu")
         if not isinstance(model, str) or model not in self.allowed_models:
             self._send_json(HTTPStatus.BAD_REQUEST, {"message": "Unknown OS model."})
             return
-
         try:
             result = self.run_command(request["line"], model)
         except Exception:
@@ -174,6 +179,30 @@ class Handler(BaseHTTPRequestHandler):
 
         self._send_json(HTTPStatus.OK, result)
 
+    def _handle_lab(self, request: dict[str, Any]) -> None:
+        if self.run_lab is None:
+            self._send_json(HTTPStatus.NOT_FOUND, {"message": "Route not found."})
+            return
+
+        action = request.get("action")
+        if not isinstance(action, str) or action not in {"start", "restart", "retry", "run"}:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"message": "Invalid lab action."})
+            return
+
+        try:
+            response = self.run_lab(action, request["line"])
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"message": str(exc)})
+            return
+        except Exception:
+            LOGGER.exception("Failed to run an FS3D lab request")
+            self._send_json(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                {"message": "The server could not run the lab request."},
+            )
+            return
+
+        self._send_json(HTTPStatus.OK, response)
 
 def make_server(
     port: int,
@@ -181,11 +210,13 @@ def make_server(
     run_command: RunCommand,
     *,
     allowed_models: Collection[str],
+    run_lab: RunLab | None = None,
 ) -> ThreadingHTTPServer:
     handler = partial(
         Handler,
         run_command=run_command,
         token=token,
         allowed_models=frozenset(allowed_models),
+        run_lab=run_lab,
     )
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
